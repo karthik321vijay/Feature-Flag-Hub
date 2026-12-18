@@ -21,7 +21,8 @@ body { margin: 0; line-height: 1.5; }
 h1 { font-size: 1.6rem; margin: 0 0 .25rem; letter-spacing: -0.01em; }
 h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 h3 { font-size: .95rem; margin: 1.1rem 0 .4rem; }
-a { color: var(--link); }
+a { color: var(--link); transition: color .15s, text-decoration-color .15s; }
+a:hover { text-decoration: underline; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .85em; background: #e3e8ed; padding: 1px 5px; border-radius: 3px; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
@@ -59,6 +60,9 @@ button.ghost { background: transparent; border-color: var(--line); color: var(--
 button.ghost:hover:not(:disabled) { background: #e3e8ed; }
 button.danger { background: var(--danger); color: #fff; }
 button.link { background: none; color: inherit; text-decoration: underline; padding: .25rem 0; font-weight: 400; text-align: left; }
+button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(23, 32, 41, .16); }
+button.danger:hover:not(:disabled) { filter: brightness(.92); }
+button.link:hover:not(:disabled) { color: var(--link); transform: none; box-shadow: none; }
 
 /* surfaces */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
@@ -173,8 +177,9 @@ button.link { background: none; color: inherit; text-decoration: underline; padd
 :root[data-theme='dark'] .diff pre { background: #101820; }
 
 /* interaction polish: motion answers user actions only */
-button, input, select, .panel, .cell { transition: background .15s, border-color .15s, box-shadow .15s, transform .15s; }
+button, input, select, .panel, .cell { transition: background .15s, border-color .15s, box-shadow .15s, transform .15s, filter .15s, color .15s; }
 button:active:not(:disabled) { transform: translateY(1px); }
+.panel:hover { transform: translateY(-1px); box-shadow: 0 3px 12px rgba(23, 32, 41, .1); }
 .flag-row:hover, .env-grid .panel:hover { border-color: #aab6c3; box-shadow: 0 2px 10px rgba(23, 32, 41, .08); }
 .env.is-on { border-top: 3px solid var(--on); }
 .env:not(.is-on) { border-top: 3px solid var(--off-cell); }
