@@ -1,4 +1,4 @@
-# FeatureFlag Hub
+# Feature-Flag-Hub
 
 A feature toggle management service built with the **MERN stack** (MongoDB, Express.js, React, Node.js).
 
