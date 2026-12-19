@@ -86,6 +86,8 @@ describe('flags CRUD and roles', () => {
     expect((await request(app).get('/api/flags').set(auth(viewer.token))).status).toBe(200);
     const res = await request(app).post('/api/flags').set(auth(viewer.token)).send({ key: 'nope', name: 'Nope' });
     expect(res.status).toBe(403);
+    const importRes = await request(app).post('/api/flags/import').set(auth(viewer.token)).send({ version: 1, flags: [] });
+    expect(importRes.status).toBe(403);
   });
 
   test('list supports search and pagination', async () => {
@@ -96,6 +98,59 @@ describe('flags CRUD and roles', () => {
     expect(all.body.data).toHaveLength(1);
     const found = await request(app).get('/api/flags?search=dark').set(auth(admin.token));
     expect(found.body.data.map((f) => f.key)).toEqual(['dark-mode']);
+  });
+
+  test('imports valid flags and skips existing and duplicate keys', async () => {
+    const config = {
+      enabled: true,
+      rolloutPercentage: 25,
+      rules: [{ attribute: 'country', operator: 'equals', value: 'IN' }],
+    };
+    const payload = {
+      version: 1,
+      flags: [
+        {
+          key: 'one-tap-reorder',
+          name: 'Replacement name must be ignored',
+          environments: { dev: config, staging: config, prod: config },
+        },
+        {
+          key: 'imported-feature',
+          name: 'Imported feature',
+          environments: { dev: config, staging: config, prod: config },
+        },
+        {
+          key: 'imported-feature',
+          name: 'Duplicate entry',
+          environments: { dev: config, staging: config, prod: config },
+        },
+      ],
+    };
+    const res = await request(app).post('/api/flags/import').set(auth(admin.token)).send(payload);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ imported: 1, skipped: 2 });
+    expect(res.body.skippedKeys).toEqual(expect.arrayContaining(['one-tap-reorder', 'imported-feature']));
+
+    const existing = await request(app).get('/api/flags/one-tap-reorder').set(auth(admin.token));
+    expect(existing.body.flag.name).toBe('One-tap reorder');
+    const imported = await request(app).get('/api/flags/imported-feature').set(auth(admin.token));
+    expect(imported.body.flag.environments.prod.rolloutPercentage).toBe(25);
+    expect(imported.body.flag.createdBy).toBe('ada@test.com');
+  });
+
+  test('exports all flags without database-only fields and rejects invalid imports', async () => {
+    const exported = await request(app).get('/api/flags/export').set(auth(viewer.token));
+    expect(exported.status).toBe(200);
+    expect(exported.body.version).toBe(1);
+    expect(exported.body.flags.map((f) => f.key)).toEqual(expect.arrayContaining(['one-tap-reorder', 'imported-feature']));
+    expect(exported.body.flags[0]).not.toHaveProperty('_id');
+    expect(exported.body.flags[0]).not.toHaveProperty('createdBy');
+
+    const invalid = await request(app).post('/api/flags/import').set(auth(admin.token))
+      .send({ version: 1, flags: [{ key: 'bad key', name: 'Invalid', environments: {} }] });
+    expect(invalid.status).toBe(400);
+    expect((await request(app).get('/api/flags/bad-key').set(auth(admin.token))).status).toBe(404);
+    await request(app).delete('/api/flags/imported-feature').set(auth(admin.token));
   });
 
   test('unknown flag is 404', async () => {

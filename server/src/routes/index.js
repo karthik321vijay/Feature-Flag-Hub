@@ -20,6 +20,8 @@ router.post('/auth/login', authLimiter, validate(v.login), auth.login);
 router.get('/auth/me', authenticate, auth.me);
 
 // Flags (read: any signed-in user, write: admin)
+router.get('/flags/export', authenticate, flags.exportAll);
+router.post('/flags/import', authenticate, requireAdmin, validate(v.importFlags), flags.importMany);
 router.get('/flags', authenticate, flags.list);
 router.post('/flags', authenticate, requireAdmin, validate(v.createFlag), flags.create);
 router.get('/flags/:key', authenticate, flags.getOne);

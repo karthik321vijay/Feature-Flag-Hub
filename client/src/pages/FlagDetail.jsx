@@ -12,6 +12,79 @@ const OPERATORS = [
   ['starts_with', 'starts with'], ['ends_with', 'ends with'], ['in', 'is one of (comma separated)'],
 ];
 
+function ClientUsage({ flagKey }) {
+  const toast = useToast();
+  const [environment, setEnvironment] = useState('dev');
+  const [apiKey, setApiKey] = useState('');
+  const [apiUrl, setApiUrl] = useState('http://localhost:5000');
+  const endpoint = `${apiUrl.trim().replace(/\/+$/, '')}/api/evaluate`;
+  const payload = { flag: flagKey, environment, user: { id: 'user-123' } };
+  const curlExample = `curl -X POST "${endpoint}" \\
+  -H "x-api-key: ${apiKey || 'YOUR_API_KEY'}" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(payload)}'`;
+  const javascriptExample = `const endpoint = ${JSON.stringify(endpoint)};
+const apiKey = ${JSON.stringify(apiKey || 'YOUR_API_KEY')};
+const payload = ${JSON.stringify(payload, null, 2)};
+
+const response = await fetch(endpoint, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'x-api-key': apiKey,
+  },
+  body: JSON.stringify(payload),
+});
+
+if (!response.ok) throw new Error(\`Evaluation failed: \${response.status}\`);
+const result = await response.json();
+console.log(result.enabled);`;
+
+  const copy = async (label, text) => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard access is unavailable in this browser.');
+      await navigator.clipboard.writeText(text);
+      toast(`${label} copied`);
+    } catch (err) {
+      toast(err.message || 'Could not copy to clipboard', 'warn');
+    }
+  };
+
+  return (
+    <section className="panel client-usage">
+      <div className="page-head tight">
+        <h2>Use this flag in your app</h2>
+        <code>{flagKey}</code>
+      </div>
+      <p className="muted small">Add an API key for the selected environment. Keys are shown only once when created.</p>
+      <div className="usage-settings">
+        <label>Environment
+          <select value={environment} onChange={(e) => setEnvironment(e.target.value)}>
+            {ENVS.map((env) => <option key={env} value={env}>{env}</option>)}
+          </select>
+        </label>
+        <label>API key
+          <input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Paste your environment API key" />
+        </label>
+        <label>API base URL
+          <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} placeholder="http://localhost:5000" />
+        </label>
+      </div>
+      <p className="muted small">Use an API key created for <b>{environment}</b>. The key is included in the snippets, but is not saved by the dashboard.</p>
+      <div className="usage-examples">
+        <div>
+          <div className="usage-example-head"><h3>cURL</h3><button className="ghost" type="button" disabled={!apiKey.trim() || !apiUrl.trim()} onClick={() => copy('cURL example', curlExample)}>Copy</button></div>
+          <pre><code>{curlExample}</code></pre>
+        </div>
+        <div>
+          <div className="usage-example-head"><h3>JavaScript</h3><button className="ghost" type="button" disabled={!apiKey.trim() || !apiUrl.trim()} onClick={() => copy('JavaScript example', javascriptExample)}>Copy</button></div>
+          <pre><code>{javascriptExample}</code></pre>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const toDraft = (cfg) => ({
   enabled: cfg.enabled,
   rolloutPercentage: cfg.rolloutPercentage,
@@ -159,6 +232,8 @@ export default function FlagDetail() {
       <div className="env-grid">
         {ENVS.map((e) => <EnvEditor key={e} flag={flag} env={e} canEdit={canEdit} onSaved={update} />)}
       </div>
+
+      <ClientUsage flagKey={flag.key} />
 
       <section className="panel">
         <div className="page-head tight">

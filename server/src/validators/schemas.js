@@ -57,6 +57,28 @@ const envConfig = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Provide at least one setting to change' });
 
+const importedEnvironment = z.object({
+  enabled: z.boolean(),
+  rolloutPercentage: z.number().int('Rollout must be a whole number').min(0).max(100),
+  rules: z.array(rule).max(20),
+});
+
+const importFlags = z.object({
+  version: z.literal(1),
+  flags: z.array(z.object({
+    key: flagKey,
+    name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+    description: z.string().trim().max(500).optional().default(''),
+    archived: z.boolean().optional().default(false),
+    killed: z.boolean().optional().default(false),
+    environments: z.object({
+      dev: importedEnvironment,
+      staging: importedEnvironment,
+      prod: importedEnvironment,
+    }),
+  })).min(1, 'Import must contain at least one flag'),
+});
+
 const kill = z.object({ killed: z.boolean() });
 const archive = z.object({ archived: z.boolean() });
 
@@ -92,6 +114,6 @@ const createKey = z.object({
 
 module.exports = {
   ENVS,
-  register, login, createFlag, updateFlag, envConfig, kill, archive,
+  register, login, createFlag, updateFlag, envConfig, importFlags, kill, archive,
   evaluateOne, evaluateAll, playground, createKey,
 };

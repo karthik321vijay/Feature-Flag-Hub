@@ -11,12 +11,14 @@ Shipping a feature to everyone at once is risky. Teams want to release to 10% of
 ## Features
 
 - **Flag management:** create, edit, archive, restore and delete flags, with search and pagination.
+- **JSON configuration transfer:** export flags or import a versioned JSON file; existing keys are skipped rather than overwritten.
 - **Per-environment config:** each flag has separate settings for `dev`, `staging` and `prod`.
 - **Percentage rollouts:** a deterministic hash decides who is in, so a user never flips between on and off, and raising the percentage only adds users.
 - **Targeting rules:** "always on for" rules such as `email ends with @company.com`, with six operators (equals, not equals, contains, starts with, ends with, in a list) and custom user attributes.
 - **Kill switch:** one click forces a flag off everywhere.
 - **API keys:** each key is bound to one environment, shown once, stored only as a SHA-256 hash, and can be revoked.
 - **Evaluation API:** single-flag and all-flags endpoints for client apps, rate limited per key.
+- **Client usage snippets:** each flag page generates copy-ready cURL and JavaScript evaluation examples using the flag key.
 - **Audit log:** every change stores who, when, and the before and after values.
 - **Analytics:** evaluation counts per day and per flag, built with MongoDB aggregation pipelines.
 - **Role-based access:** the first account is an `admin`; later accounts are read-only `viewer`s.
@@ -145,6 +147,8 @@ curl -X POST http://localhost:5000/api/evaluate \
 | POST | `/api/auth/login` | none | Sign in, returns JWT |
 | GET | `/api/auth/me` | JWT | Current user |
 | GET | `/api/flags` | JWT | List flags (`search`, `archived`, `page`, `limit`) |
+| GET | `/api/flags/export` | JWT | Export all flags as versioned JSON |
+| POST | `/api/flags/import` | admin | Import flags from versioned JSON (existing keys are skipped) |
 | POST | `/api/flags` | admin | Create flag |
 | GET | `/api/flags/:key` | JWT | Get one flag |
 | PUT | `/api/flags/:key` | admin | Update name or description |

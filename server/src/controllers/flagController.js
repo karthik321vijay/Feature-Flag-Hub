@@ -7,6 +7,7 @@ const { invalidate } = require('../services/flagService');
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const envSnapshot = (flag, env) => JSON.parse(JSON.stringify(flag.environments[env]));
+const PORTABLE_FLAG_FIELDS = ['key', 'name', 'description', 'archived', 'killed', 'environments'];
 
 async function findFlagOr404(key) {
   const flag = await Flag.findOne({ key: String(key).toLowerCase() });
@@ -28,6 +29,58 @@ const list = asyncHandler(async (req, res) => {
     Flag.countDocuments(filter),
   ]);
   res.json({ data, page, limit, total, pages: Math.max(Math.ceil(total / limit), 1) });
+});
+
+const exportAll = asyncHandler(async (req, res) => {
+  const flags = await Flag.find().sort({ key: 1 }).select(`${PORTABLE_FLAG_FIELDS.join(' ')} -_id`).lean();
+  res.json({ version: 1, flags });
+});
+
+const importMany = asyncHandler(async (req, res) => {
+  const flags = req.body.flags;
+  const operations = [];
+  const operationKeys = [];
+  const seen = new Set();
+  const skippedKeys = new Set();
+
+  for (const flag of flags) {
+    if (seen.has(flag.key)) {
+      skippedKeys.add(flag.key);
+      continue;
+    }
+    seen.add(flag.key);
+    operations.push({
+      updateOne: {
+        filter: { key: flag.key },
+        update: { $setOnInsert: { ...flag, createdBy: req.user.email } },
+        upsert: true,
+      },
+    });
+    operationKeys.push(flag.key);
+  }
+
+  const result = await Flag.bulkWrite(operations);
+  const createdKeys = new Set(
+    Object.keys(result.upsertedIds || {}).map((index) => operationKeys[index])
+  );
+  const imported = [...createdKeys];
+  for (const key of seen) {
+    if (!createdKeys.has(key)) skippedKeys.add(key);
+  }
+
+  for (const key of imported) invalidate(key);
+  await Promise.all(imported.map((key) => audit.record({
+    entityKey: key,
+    action: 'CREATE',
+    after: { source: 'JSON import' },
+    actor: req.user.email,
+  })));
+
+  res.status(201).json({
+    imported: imported.length,
+    skipped: flags.length - imported.length,
+    skippedKeys: [...skippedKeys],
+  });
 });
 
 const getOne = asyncHandler(async (req, res) => {
@@ -103,4 +156,4 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { list, getOne, create, updateDetails, updateEnvironment, setKilled, setArchived, remove };
+module.exports = { list, exportAll, importMany, getOne, create, updateDetails, updateEnvironment, setKilled, setArchived, remove };

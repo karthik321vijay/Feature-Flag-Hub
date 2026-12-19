@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../components/Toast.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -48,8 +48,12 @@ export default function Flags() {
   const [showArchived, setShowArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
+  const [importError, setImportError] = useState(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [form, setForm] = useState(null); // null = closed
   const [formError, setFormError] = useState(null);
+  const importInput = useRef(null);
 
   const load = useCallback(() => {
     const q = new URLSearchParams({ page, limit: 10, archived: showArchived ? 'true' : 'false' });
@@ -73,14 +77,57 @@ export default function Flags() {
     } catch (err) { setFormError(err); }
   };
 
+  const exportFlags = async () => {
+    setError(null);
+    setExportBusy(true);
+    try {
+      const data = await api.get('/flags/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `feature-flags-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      toast(`${data.flags.length} flags exported`);
+    } catch (err) { setError(err); } finally { setExportBusy(false); }
+  };
+
+  const importFlags = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImportError(null);
+    setImportBusy(true);
+    try {
+      const content = JSON.parse(await file.text());
+      const result = await api.post('/flags/import', content);
+      toast(`${result.imported} flags imported; ${result.skipped} skipped`);
+      load();
+    } catch (err) {
+      setImportError(err instanceof SyntaxError ? new Error('The selected file is not valid JSON.') : err);
+    } finally { setImportBusy(false); }
+  };
+
   return (
     <>
       <header className="page-head">
         <h1>Flags</h1>
-        {isAdmin && <button className="primary" onClick={() => setForm({ key: '', name: '', description: '' })}>New flag</button>}
+        <div className="row">
+          <button className="ghost" disabled={exportBusy} onClick={exportFlags}>{exportBusy ? 'Exporting…' : 'Export JSON'}</button>
+          {isAdmin && (
+            <>
+              <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={importFlags} />
+              <button className="ghost" disabled={importBusy} onClick={() => importInput.current?.click()}>{importBusy ? 'Importing…' : 'Import JSON'}</button>
+              <button className="primary" onClick={() => setForm({ key: '', name: '', description: '' })}>New flag</button>
+            </>
+          )}
+        </div>
       </header>
 
       <Summary />
+      <ErrorNote error={importError} />
 
       {form && (
         <form className="panel form-grid" onSubmit={create}>
